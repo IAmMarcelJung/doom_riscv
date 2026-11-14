@@ -40,6 +40,9 @@ rcsid[] = "$Id: r_plane.c,v 1.4 1997/02/03 16:47:55 b1 Exp $";
 #include "r_local.h"
 #include "r_sky.h"
 
+// greyhound: spans only on the rows I_FinishUpdate shows (r_rows.h).
+#include "r_rows.h"
+
 
 
 planefunction_t         floorfunc;
@@ -138,6 +141,9 @@ R_MapPlane
         I_Error ("R_MapPlane: %i, %i at %i",x1,x2,y);
     }
 #endif
+
+    if (!R_RowDrawn(viewwindowy + y))
+        return;
 
     if (planeheight != cachedheight[y])
     {

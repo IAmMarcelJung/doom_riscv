@@ -42,6 +42,15 @@ rcsid[] = "$Id: r_draw.c,v 1.4 1997/02/03 16:47:55 b1 Exp $";
 // State.
 #include "doomstat.h"
 
+// greyhound: low-detail drawers fill only the shown column + rows (r_rows.h).
+#include "r_rows.h"
+
+#define TEX_HEIGHT_MASK 127   // wall/sprite column texel index wraps at 128
+#define FUZZ_COLORMAP   6     // fuzz darkens with colormap 6 of 0-31
+#define COLORMAP_SIZE   256
+#define FLAT_BITS       6     // flats are 64x64
+#define FLAT_MASK       ((1 << FLAT_BITS) - 1)
+
 
 // ?
 #define MAXWIDTH                        1120
@@ -145,48 +154,35 @@ void R_DrawColumn (void)
 
 
 
+// Low detail: only screen column dc_x << 1 (the one shown) and the shown rows.
 void R_DrawColumnLow (void)
 {
+    rowspan_t           rows;
     int                 count;
+    unsigned            pat;
     byte*               dest;
-    byte*               dest2;
     fixed_t             frac;
     fixed_t             fracstep;
 
-    count = dc_yh - dc_yl;
-
-    // Zero length.
-    if (count < 0)
+    rows = R_DrawnRows(viewwindowy + dc_yl, viewwindowy + dc_yh);
+    count = rows.count;
+    if (count <= 0)
         return;
 
-#ifdef RANGECHECK
-    if ((unsigned)dc_x >= SCREENWIDTH
-        || dc_yl < 0
-        || dc_yh >= SCREENHEIGHT)
-    {
-
-        I_Error ("R_DrawColumn: %i to %i at %i", dc_yl, dc_yh, dc_x);
-    }
-    //  dccount++;
-#endif
-    // Blocky mode, need to multiply by 2.
-    dc_x <<= 1;
-
-    dest = screens[0] + (viewwindowy + dc_yl) * SCREENWIDTH + (viewwindowx + dc_x);
-    dest2 = dest + 1;
-
+    dest = screens[0] + rows.first * SCREENWIDTH + viewwindowx + (dc_x << LOW_DETAIL_SHIFT);
     fracstep = dc_iscale;
-    frac = dc_texturemid + (dc_yl-centery)*fracstep;
+    frac = dc_texturemid + (rows.first - viewwindowy - centery) * fracstep;
+    pat = rows.pat;
 
     do
     {
-        // Hack. Does not work corretly.
-        *dest2 = *dest = dc_colormap[dc_source[(frac>>FRACBITS)&127]];
-        dest += SCREENWIDTH;
-        dest2 += SCREENWIDTH;
-        frac += fracstep;
+        unsigned s;
 
-    } while (count--);
+        *dest = dc_colormap[dc_source[(frac>>FRACBITS)&TEX_HEIGHT_MASK]];
+        s = R_NextRowShift(&pat);
+        dest += SCREENWIDTH << s;
+        frac += fracstep << s;
+    } while (--count);
 }
 
 
@@ -219,12 +215,51 @@ int     fuzzpos = 0;
 //  could create the SHADOW effect,
 //  i.e. spectres and invisible players.
 //
+// Low detail: the neighbours are the shown rows above/below.
+void R_DrawFuzzColumnLow (void)
+{
+    rowspan_t           rows;
+    int                 count;
+    unsigned            pat;
+    byte*               dest;
+
+    if (dc_yl < ROW_STEP_MAX)
+        dc_yl = ROW_STEP_MAX;
+    if (dc_yh > viewheight - 1 - ROW_STEP_MAX)
+        dc_yh = viewheight - 1 - ROW_STEP_MAX;
+
+    rows = R_DrawnRows(viewwindowy + dc_yl, viewwindowy + dc_yh);
+    count = rows.count;
+    if (count <= 0)
+        return;
+
+    dest = screens[0] + rows.first * SCREENWIDTH + viewwindowx + (dc_x << LOW_DETAIL_SHIFT);
+    pat = rows.pat;
+
+    do
+    {
+        int near = fuzzoffset[fuzzpos] > 0 ? SCREENWIDTH << (pat & 1u)
+                                           : -(SCREENWIDTH << R_PrevRowShift(pat));
+
+        *dest = colormaps[FUZZ_COLORMAP*COLORMAP_SIZE+dest[near]];
+        if (++fuzzpos == FUZZTABLE)
+            fuzzpos = 0;
+        dest += SCREENWIDTH << R_NextRowShift(&pat);
+    } while (--count);
+}
+
 void R_DrawFuzzColumn (void)
 {
     int                 count;
     byte*               dest;
     fixed_t             frac;
     fixed_t             fracstep;
+
+    if (detailshift)
+    {
+        R_DrawFuzzColumnLow ();
+        return;
+    }
 
     // Adjust borders. Low...
     if (!dc_yl)
@@ -319,12 +354,49 @@ void R_DrawFuzzColumn (void)
 byte*   dc_translation;
 byte*   translationtables;
 
+void R_DrawTranslatedColumnLow (void)
+{
+    rowspan_t           rows;
+    int                 count;
+    unsigned            pat;
+    byte*               dest;
+    fixed_t             frac;
+    fixed_t             fracstep;
+
+    rows = R_DrawnRows(viewwindowy + dc_yl, viewwindowy + dc_yh);
+    count = rows.count;
+    if (count <= 0)
+        return;
+
+    dest = screens[0] + rows.first * SCREENWIDTH + viewwindowx + (dc_x << LOW_DETAIL_SHIFT);
+    fracstep = dc_iscale;
+    frac = dc_texturemid + (rows.first - viewwindowy - centery) * fracstep;
+    pat = rows.pat;
+
+    do
+    {
+        unsigned s;
+
+        *dest = dc_colormap[dc_translation[dc_source[frac>>FRACBITS]]];
+        s = R_NextRowShift(&pat);
+        dest += SCREENWIDTH << s;
+        frac += fracstep << s;
+    } while (--count);
+}
+
 void R_DrawTranslatedColumn (void)
 {
     int                 count;
     byte*               dest;
     fixed_t             frac;
     fixed_t             fracstep;
+
+    // r_things.c calls this directly, also in low detail.
+    if (detailshift)
+    {
+        R_DrawTranslatedColumnLow ();
+        return;
+    }
 
     count = dc_yh - dc_yl;
     if (count < 0)
@@ -504,6 +576,7 @@ void R_DrawSpan (void)
 //
 // Again..
 //
+// Low detail: only the shown (even) screen columns; R_MapPlane skips hidden rows.
 void R_DrawSpanLow (void)
 {
     fixed_t             xfrac;
@@ -512,36 +585,17 @@ void R_DrawSpanLow (void)
     int                 count;
     int                 spot;
 
-#ifdef RANGECHECK
-    if (ds_x2 < ds_x1
-        || ds_x1<0
-        || ds_x2>=SCREENWIDTH
-        || (unsigned)ds_y>SCREENHEIGHT)
-    {
-        I_Error( "R_DrawSpan: %i to %i at %i",
-                 ds_x1,ds_x2,ds_y);
-    }
-//      dscount++;
-#endif
-
     xfrac = ds_xfrac;
     yfrac = ds_yfrac;
 
-    // Blocky mode, need to multiply by 2.
-    ds_x1 <<= 1;
-    ds_x2 <<= 1;
-
-    dest = screens[0] + (viewwindowy + ds_y) * SCREENWIDTH + (viewwindowx + ds_x1);
-
-
+    dest = screens[0] + (viewwindowy + ds_y) * SCREENWIDTH + viewwindowx + (ds_x1 << LOW_DETAIL_SHIFT);
     count = ds_x2 - ds_x1;
+
     do
     {
-        spot = ((yfrac>>(16-6))&(63*64)) + ((xfrac>>16)&63);
-        // Lowres/blocky mode does it twice,
-        //  while scale is adjusted appropriately.
-        *dest++ = ds_colormap[ds_source[spot]];
-        *dest++ = ds_colormap[ds_source[spot]];
+        spot = ((yfrac>>(FRACBITS-FLAT_BITS))&(FLAT_MASK<<FLAT_BITS)) + ((xfrac>>FRACBITS)&FLAT_MASK);
+        *dest = ds_colormap[ds_source[spot]];
+        dest += LOW_COL_STEP;
 
         xfrac += ds_xstep;
         yfrac += ds_ystep;

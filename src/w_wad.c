@@ -48,6 +48,10 @@ rcsid[] = "$Id: w_wad.c,v 1.5 1997/02/03 16:47:57 b1 Exp $";
 #endif
 #include "w_wad.h"
 
+// greyhound: WAD_XIP lumps stay in boot flash (w_xip.h).
+#include "w_xip.h"
+#include "greyhound_v1.h"
+
 
 
 
@@ -291,6 +295,38 @@ void W_Reload (void)
 // The name searcher looks backwards, so a later file
 //  does override all earlier ones.
 //
+#ifndef WAD_XIP
+#define WAD_XIP 0
+#endif
+#define XIP_RANGES 3
+
+static const char* const xip_markers[XIP_RANGES][2] = {
+    {"F_START", "F_END"}, {"P_START", "P_END"}, {"S_START", "S_END"},
+};
+static int xip_first[XIP_RANGES], xip_end[XIP_RANGES];   // lumps [first, end)
+
+static void W_InitXip (void)
+{
+    for (int i = 0; i < XIP_RANGES; i++)
+    {
+        int a = W_CheckNumForName ((char *)xip_markers[i][0]);
+        int b = W_CheckNumForName ((char *)xip_markers[i][1]);
+        if ((WAD_XIP & (1 << i)) && a >= 0 && b > a)
+        {
+            xip_first[i] = a + 1;
+            xip_end[i] = b;
+        }
+    }
+}
+
+boolean W_LumpInFlash (int lump)
+{
+    for (int i = 0; i < XIP_RANGES; i++)
+        if (lump >= xip_first[i] && lump < xip_end[i])
+            return true;
+    return false;
+}
+
 void W_InitMultipleFiles (char** filenames)
 {
     int         size;
@@ -315,6 +351,8 @@ void W_InitMultipleFiles (char** filenames)
         I_Error ("Couldn't allocate lumpcache");
 
     memset (lumpcache,0, size);
+
+    W_InitXip ();
 }
 
 
@@ -481,6 +519,9 @@ W_CacheLumpNum
 {
     if ((unsigned)lump >= numlumps)
         I_Error ("W_CacheLumpNum: %i >= numlumps",lump);
+
+    if (W_LumpInFlash (lump))
+        return (void *)(FLASH_BASE + WAD_FLASH_OFFSET + lumpinfo[lump].position);
 
     if (!lumpcache[lump])
     {

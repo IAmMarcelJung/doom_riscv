@@ -42,6 +42,7 @@ rcsid[] = "$Id: r_plane.c,v 1.4 1997/02/03 16:47:55 b1 Exp $";
 
 // greyhound: spans only on the rows I_FinishUpdate shows (r_rows.h).
 #include "r_rows.h"
+#include "w_xip.h"
 
 
 
@@ -374,6 +375,7 @@ R_MakeSpans
 void R_DrawPlanes (void)
 {
     visplane_t*         pl;
+    int                 flat;
     int                 light;
     int                 x;
     int                 stop;
@@ -427,9 +429,8 @@ void R_DrawPlanes (void)
         }
 
         // regular flat
-        ds_source = W_CacheLumpNum(firstflat +
-                                   flattranslation[pl->picnum],
-                                   PU_STATIC);
+        flat = firstflat + flattranslation[pl->picnum];
+        ds_source = W_CacheLumpNum(flat, PU_STATIC);
 
         planeheight = abs(pl->height-viewz);
         light = (pl->lightlevel >> LIGHTSEGSHIFT)+extralight;
@@ -455,6 +456,7 @@ void R_DrawPlanes (void)
                         pl->bottom[x]);
         }
 
-        Z_ChangeTag (ds_source, PU_CACHE);
+        if (!W_LumpInFlash (flat))
+            Z_ChangeTag (ds_source, PU_CACHE);
     }
 }

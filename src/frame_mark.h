@@ -18,11 +18,17 @@ static inline __attribute__((always_inline)) void frame_strobe(void)
     *(volatile uint32_t *)(FABRIC_BASE + FRAME_MARK_OFFSET) = FRAME_MARK_VALUE;
 }
 
-#define PHASE_CALL(call)    \
-    do {                    \
-        frame_strobe();     \
-        call;               \
-        frame_strobe();     \
+// Named labels before each strobe store (phase_<fn>_enter/exit_<n>): after LTO inlining every site sits in
+// D_DoomMain, and the decoder (pc -> symbol via nm) needs the site name.
+#define PHASE_LABEL(fn, tag) __asm__ volatile("phase_" #fn "_" #tag "_%=:" ::)
+
+#define PHASE_CALL(fn, call)        \
+    do {                            \
+        PHASE_LABEL(fn, enter);     \
+        frame_strobe();             \
+        call;                       \
+        PHASE_LABEL(fn, exit);      \
+        frame_strobe();             \
     } while (0)
 
 #endif

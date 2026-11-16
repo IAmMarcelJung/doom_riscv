@@ -15,7 +15,12 @@
 
 // FRAME_MARK=2: a fixed busy wait after every strobe keeps consecutive toggles >= 64 cycles (2.5 us at 25 MHz) apart,
 // so a 10 MHz logic analyzer never merges two edges. rdcycle loops are cycle-exact in rvsim and on silicon.
+// Level 2 (=3): 175 cycles = 7 us. =4 (a pair per thinker call, ~1700 strobes per frame) keeps 64 to bound the overhead.
+#if FRAME_MARK == 3
+#define FRAME_MARK_SPACER_CYCLES 175U
+#else
 #define FRAME_MARK_SPACER_CYCLES 64U
+#endif
 
 static inline __attribute__((always_inline)) void frame_strobe(void)
 {

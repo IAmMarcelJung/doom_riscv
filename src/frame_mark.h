@@ -1,0 +1,28 @@
+// frame_mark.h — FRAME_MARK strobe: a write to the fabric's strobe register toggles Pmod J13 pin 1 (GPIO24);
+// a logic analyzer times the edges (tools/la_fps.py). FRAME_MARK=1: once per I_FinishUpdate. FRAME_MARK=2: also
+// at the entry and exit of each frame phase (PHASE_CALL, tools/phase_marks.py), to bisect silicon-vs-rvsim cycles.
+// Value 0: ADDR[22] is also the icache_fb control bit, where W[0]=1 invalidates the cache.
+// Each use of frame_strobe() is its own store (always_inline): rvsim -M logs the pc of every strobe store.
+#ifndef ENGINE_FRAME_MARK_H
+#define ENGINE_FRAME_MARK_H
+
+#include <stdint.h>
+
+#include "greyhound_v1.h"
+
+#define FRAME_MARK_OFFSET 0x400004UL
+#define FRAME_MARK_VALUE  0U
+
+static inline __attribute__((always_inline)) void frame_strobe(void)
+{
+    *(volatile uint32_t *)(FABRIC_BASE + FRAME_MARK_OFFSET) = FRAME_MARK_VALUE;
+}
+
+#define PHASE_CALL(call)    \
+    do {                    \
+        frame_strobe();     \
+        call;               \
+        frame_strobe();     \
+    } while (0)
+
+#endif

@@ -13,9 +13,20 @@
 #define FRAME_MARK_OFFSET 0x400004UL
 #define FRAME_MARK_VALUE  0U
 
+// FRAME_MARK=2: a fixed busy wait after every strobe keeps consecutive toggles >= 64 cycles (2.5 us at 25 MHz) apart,
+// so a 10 MHz logic analyzer never merges two edges. rdcycle loops are cycle-exact in rvsim and on silicon.
+#define FRAME_MARK_SPACER_CYCLES 64U
+
 static inline __attribute__((always_inline)) void frame_strobe(void)
 {
     *(volatile uint32_t *)(FABRIC_BASE + FRAME_MARK_OFFSET) = FRAME_MARK_VALUE;
+#if FRAME_MARK >= 2
+    uint32_t t0, now;
+    __asm__ volatile("rdcycle %0" : "=r"(t0));
+    do
+        __asm__ volatile("rdcycle %0" : "=r"(now));
+    while (now - t0 < FRAME_MARK_SPACER_CYCLES);
+#endif
 }
 
 // Named labels before each strobe store (phase_<fn>_enter/exit_<n>): after LTO inlining every site sits in

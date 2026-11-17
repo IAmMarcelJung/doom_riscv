@@ -206,7 +206,8 @@ void R_ClearPlanes (void)
     lastopening = openings;
 
     // texture calculation
-    memset (cachedheight, 0, sizeof(cachedheight));
+    // greyhound: only the view rows are read (R_MapPlane y < viewheight).
+    memset (cachedheight, 0, viewheight * sizeof(cachedheight[0]));
 
     // left to right mapping
     angle = (viewangle-ANG90)>>ANGLETOFINESHIFT;
@@ -261,7 +262,8 @@ R_FindPlane
     check->minx = SCREENWIDTH;
     check->maxx = -1;
 
-    memset (check->top,0xff,sizeof(check->top));
+    // greyhound: columns 0..viewwidth-1 (top[minx-1], top[maxx+1] are set where read).
+    memset (check->top,0xff,viewwidth);
 
     return check;
 }
@@ -326,7 +328,7 @@ R_CheckPlane
     pl->minx = start;
     pl->maxx = stop;
 
-    memset (pl->top,0xff,sizeof(pl->top));
+    memset (pl->top,0xff,viewwidth);
 
     return pl;
 }

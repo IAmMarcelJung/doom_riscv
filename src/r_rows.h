@@ -41,6 +41,15 @@ _Static_assert(DRAW_ROWS <= SCREENHEIGHT && SCREENHEIGHT <= 2 * DRAW_ROWS, "row 
 _Static_assert(DRAW_ROW_PERIOD <= 3, "ROW_PAT0 holds 3 steps");
 _Static_assert(DRAW_ROW_PERIOD * SCREENHEIGHT % DRAW_ROWS == 0, "row steps repeat every DRAW_ROW_PERIOD");
 
+#if ROW_TABLES
+// Cores without a divider: DRAWN_BEFORE / DRAW_ROW / % DRAW_ROW_PERIOD at run time are libgcc divide calls,
+// so R_DrawnRows / R_RowDrawn use tables. The platform builds r_rows.c and calls R_InitRowTables before any drawing.
+extern unsigned char r_drawn_before[SCREENHEIGHT + 1];   // DRAWN_BEFORE(r)
+extern unsigned char r_draw_row[DRAW_ROWS + 1];          // DRAW_ROW(k)
+extern unsigned char r_row_rot[DRAW_ROWS + 1];           // k % DRAW_ROW_PERIOD
+void R_InitRowTables(void);
+#endif
+
 // Drawn rows within screen rows [r0, r1].
 typedef struct {
     int      first;   // screen row of the first one
@@ -56,17 +65,28 @@ static inline rowspan_t R_DrawnRows(int r0, int r1)
         r0 = 0;
     if (r1 < r0)
         return s;
+#if ROW_TABLES
+    unsigned k0 = r_drawn_before[r0];
+    unsigned rot = r_row_rot[k0];
+    s.first = (int)r_draw_row[k0];
+    s.count = (int)r_drawn_before[r1 + 1] - (int)k0;
+#else
     unsigned k0 = DRAWN_BEFORE((unsigned)r0);
     unsigned rot = k0 % DRAW_ROW_PERIOD;
     s.first = (int)DRAW_ROW(k0);
     s.count = (int)DRAWN_BEFORE((unsigned)(r1 + 1)) - (int)k0;
+#endif
     s.pat = ((ROW_PAT0 >> rot) | (ROW_PAT0 << (DRAW_ROW_PERIOD - rot))) & ROW_PAT_MASK;
     return s;
 }
 
 static inline int R_RowDrawn(int r)
 {
+#if ROW_TABLES
+    return r_drawn_before[r + 1] != r_drawn_before[r];
+#else
     return DRAWN_BEFORE((unsigned)r + 1u) != DRAWN_BEFORE((unsigned)r);
+#endif
 }
 
 // Shift of the step to the next drawn row; advances pat.

@@ -44,10 +44,20 @@ rcsid[] = "$Id: r_draw.c,v 1.4 1997/02/03 16:47:55 b1 Exp $";
 
 // greyhound: low-detail drawers fill only the shown column + rows (r_rows.h).
 #include "r_rows.h"
+#include "fb_screen.h"
+
+#if FB_RENDER
+// FB_RENDER: each low-detail drawer has an fb twin: the destination is the fb (one byte per shown pixel, row
+// stride FB_WIDTH, palette_map applied), chosen per call by fb_view (set per frame in I_UpdateNoBlit).
+// A drawn row k is fb row FB_VIEW_Y0 + k; the 1/2/2 row pattern only steps the texture coordinate.
+#define FB_COL(dc_xcol)     (((unsigned)viewwindowx >> 1) + (unsigned)(dc_xcol))
+#define FB_DEST(first, col) FB_Px((unsigned)(FB_VIEW_Y0 + DRAWN_BEFORE((unsigned)(first))), FB_COL(col))
+#endif
 
 #define TEX_HEIGHT_MASK 127   // wall/sprite column texel index wraps at 128
 #define FUZZ_COLORMAP   6     // fuzz darkens with colormap 6 of 0-31
 #define COLORMAP_SIZE   256
+#define FUZZ_DARK_INDEX 0     // black: fuzz without fb reads (FB_RENDER, FB_READS=0)
 #define FLAT_BITS       6     // flats are 64x64
 #define FLAT_MASK       ((1 << FLAT_BITS) - 1)
 
@@ -164,6 +174,31 @@ void R_DrawColumnLow (void)
     fixed_t             frac;
     fixed_t             fracstep;
 
+#if FB_RENDER
+    if (fb_view)
+    {
+        volatile byte*  fdest;
+
+        rows = R_DrawnRows(viewwindowy + dc_yl, viewwindowy + dc_yh);
+        count = rows.count;
+        if (count <= 0)
+            return;
+        fdest = FB_DEST(rows.first, dc_x);
+        fracstep = dc_iscale;
+        frac = dc_texturemid + (rows.first - viewwindowy - centery) * fracstep;
+        pat = rows.pat;
+        do
+        {
+            unsigned s;
+
+            *fdest = palette_map[dc_colormap[dc_source[(frac>>FRACBITS)&TEX_HEIGHT_MASK]]];
+            s = R_NextRowShift(&pat);
+            fdest += FB_WIDTH;
+            frac += fracstep << s;
+        } while (--count);
+        return;
+    }
+#endif
     rows = R_DrawnRows(viewwindowy + dc_yl, viewwindowy + dc_yh);
     count = rows.count;
     if (count <= 0)
@@ -233,6 +268,31 @@ void R_DrawFuzzColumnLow (void)
     if (count <= 0)
         return;
 
+#if FB_RENDER
+    if (fb_view)
+    {
+        volatile byte*  fdest = FB_DEST(rows.first, dc_x);
+
+        do
+        {
+#if FB_READS
+            // Exact: the fb pixel above/below, darkened (fuzz_map: fb byte -> fb byte of colormap 6).
+            extern uint8_t fuzz_map[256];
+            int near = fuzzoffset[fuzzpos] > 0 ? FB_WIDTH : -FB_WIDTH;
+
+            *fdest = fuzz_map[fdest[near]];
+#else
+            // No fb reads: dark pixels on the fuzz pattern, the view shows through the others.
+            if (fuzzoffset[fuzzpos] > 0)
+                *fdest = palette_map[FUZZ_DARK_INDEX];
+#endif
+            if (++fuzzpos == FUZZTABLE)
+                fuzzpos = 0;
+            fdest += FB_WIDTH;
+        } while (--count);
+        return;
+    }
+#endif
     dest = screens[0] + rows.first * SCREENWIDTH + viewwindowx + (dc_x << LOW_DETAIL_SHIFT);
     pat = rows.pat;
 
@@ -363,6 +423,31 @@ void R_DrawTranslatedColumnLow (void)
     fixed_t             frac;
     fixed_t             fracstep;
 
+#if FB_RENDER
+    if (fb_view)
+    {
+        volatile byte*  fdest;
+
+        rows = R_DrawnRows(viewwindowy + dc_yl, viewwindowy + dc_yh);
+        count = rows.count;
+        if (count <= 0)
+            return;
+        fdest = FB_DEST(rows.first, dc_x);
+        fracstep = dc_iscale;
+        frac = dc_texturemid + (rows.first - viewwindowy - centery) * fracstep;
+        pat = rows.pat;
+        do
+        {
+            unsigned s;
+
+            *fdest = palette_map[dc_colormap[dc_translation[dc_source[frac>>FRACBITS]]]];
+            s = R_NextRowShift(&pat);
+            fdest += FB_WIDTH;
+            frac += fracstep << s;
+        } while (--count);
+        return;
+    }
+#endif
     rows = R_DrawnRows(viewwindowy + dc_yl, viewwindowy + dc_yh);
     count = rows.count;
     if (count <= 0)
@@ -588,6 +673,22 @@ void R_DrawSpanLow (void)
     xfrac = ds_xfrac;
     yfrac = ds_yfrac;
 
+#if FB_RENDER
+    if (fb_view)
+    {
+        volatile byte*  fdest = FB_DEST(viewwindowy + ds_y, ds_x1);
+
+        count = ds_x2 - ds_x1;
+        do
+        {
+            spot = ((yfrac>>(FRACBITS-FLAT_BITS))&(FLAT_MASK<<FLAT_BITS)) + ((xfrac>>FRACBITS)&FLAT_MASK);
+            *fdest++ = palette_map[ds_colormap[ds_source[spot]]];
+            xfrac += ds_xstep;
+            yfrac += ds_ystep;
+        } while (count--);
+        return;
+    }
+#endif
     dest = screens[0] + (viewwindowy + ds_y) * SCREENWIDTH + viewwindowx + (ds_x1 << LOW_DETAIL_SHIFT);
     count = ds_x2 - ds_x1;
 
@@ -733,6 +834,10 @@ R_VideoErase
   //  a 32bit CPU, as GNU GCC/Linux libc did
   //  at one point.
     memcpy (screens[0]+ofs, screens[1]+ofs, count);
+#if FB_RENDER
+    if (FB_Direct())
+        FB_BlitRange(screens[1]+ofs, ofs, count);
+#endif
 }
 
 

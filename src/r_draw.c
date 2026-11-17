@@ -242,6 +242,28 @@ static void R_DrawColumnLowScr (void)
     frac = dc_texturemid + (rows.first - viewwindowy - centery) * fracstep;
     pat = rows.pat;
 
+#if COL_UNROLL_PERIOD && DRAW_ROW_PERIOD == 3
+    // Unrolled over the row-step period (slow cores: fewer insns per pixel), fixed steps per phase.
+    {
+        const byte *src = dc_source, *cmap = dc_colormap;
+        const unsigned s0 = pat & 1u, s1 = (pat >> 1) & 1u, s2 = (pat >> 2) & 1u;
+        const int d0 = SCREENWIDTH << s0, d1 = SCREENWIDTH << s1, d2 = SCREENWIDTH << s2;
+        const fixed_t f0 = fracstep << s0, f1 = fracstep << s1, f2 = fracstep << s2;
+#define COL_PIX(d, f) do { *dest = cmap[src[(frac >> FRACBITS) & TEX_HEIGHT_MASK]]; dest += (d); frac += (f); } while (0)
+        while (count >= DRAW_ROW_PERIOD) {
+            COL_PIX(d0, f0);
+            COL_PIX(d1, f1);
+            COL_PIX(d2, f2);
+            count -= DRAW_ROW_PERIOD;
+        }
+        if (count) {
+            COL_PIX(d0, f0);
+            if (count > 1)
+                COL_PIX(d1, f1);
+        }
+#undef COL_PIX
+    }
+#else
     do
     {
         unsigned s;
@@ -251,6 +273,7 @@ static void R_DrawColumnLowScr (void)
         dest += SCREENWIDTH << s;
         frac += fracstep << s;
     } while (--count);
+#endif
 }
 
 

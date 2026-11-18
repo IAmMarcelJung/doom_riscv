@@ -164,17 +164,21 @@ void R_DrawColumn (void)
 
 
 
+#if FB_RENDER
+// screens[0] path (wipes, menu, automap frames): out of line, so the fb path alone sits in SRAM.
+static void R_DrawColumnLowScr (void) __attribute__((noinline));
+#endif
+
 // Low detail: only screen column dc_x << 1 (the one shown) and the shown rows.
 void R_DrawColumnLow (void)
 {
+#if FB_RENDER
     rowspan_t           rows;
     int                 count;
     unsigned            pat;
-    byte*               dest;
     fixed_t             frac;
     fixed_t             fracstep;
 
-#if FB_RENDER
     if (fb_view)
     {
         volatile byte*  fdest;
@@ -198,7 +202,19 @@ void R_DrawColumnLow (void)
         } while (--count);
         return;
     }
+    R_DrawColumnLowScr();
+}
+
+static void R_DrawColumnLowScr (void)
+{
 #endif
+    rowspan_t           rows;
+    int                 count;
+    unsigned            pat;
+    byte*               dest;
+    fixed_t             frac;
+    fixed_t             fracstep;
+
     rows = R_DrawnRows(viewwindowy + dc_yl, viewwindowy + dc_yh);
     count = rows.count;
     if (count <= 0)
@@ -661,23 +677,26 @@ void R_DrawSpan (void)
 //
 // Again..
 //
+#if FB_RENDER
+// screens[0] path: out of line, as R_DrawColumnLowScr.
+static void R_DrawSpanLowScr (void) __attribute__((noinline));
+#endif
+
 // Low detail: only the shown (even) screen columns; R_MapPlane skips hidden rows.
 void R_DrawSpanLow (void)
 {
     fixed_t             xfrac;
     fixed_t             yfrac;
-    byte*               dest;
     int                 count;
     int                 spot;
-
-    xfrac = ds_xfrac;
-    yfrac = ds_yfrac;
 
 #if FB_RENDER
     if (fb_view)
     {
         volatile byte*  fdest = FB_DEST(viewwindowy + ds_y, ds_x1);
 
+        xfrac = ds_xfrac;
+        yfrac = ds_yfrac;
         count = ds_x2 - ds_x1;
         do
         {
@@ -688,7 +707,20 @@ void R_DrawSpanLow (void)
         } while (count--);
         return;
     }
+    R_DrawSpanLowScr();
+}
+
+static void R_DrawSpanLowScr (void)
+{
+    fixed_t             xfrac;
+    fixed_t             yfrac;
+    int                 count;
+    int                 spot;
 #endif
+    byte*               dest;
+
+    xfrac = ds_xfrac;
+    yfrac = ds_yfrac;
     dest = screens[0] + (viewwindowy + ds_y) * SCREENWIDTH + viewwindowx + (ds_x1 << LOW_DETAIL_SHIFT);
     count = ds_x2 - ds_x1;
 

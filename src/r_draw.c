@@ -52,6 +52,20 @@ rcsid[] = "$Id: r_draw.c,v 1.4 1997/02/03 16:47:55 b1 Exp $";
 // A drawn row k is fb row FB_VIEW_Y0 + k; the 1/2/2 row pattern only steps the texture coordinate.
 #define FB_COL(dc_xcol)     (((unsigned)viewwindowx >> 1) + (unsigned)(dc_xcol))
 #define FB_DEST(first, col) FB_Px((unsigned)(FB_VIEW_Y0 + DRAWN_BEFORE((unsigned)(first))), FB_COL(col))
+
+#if DITHER
+// DITHER: 4 palette maps (palette_dmap, built in I_SetPalette with Bayer offsets) selected by (fb row & 1, fb col & 1):
+// a column walks down one fb row per drawn row (toggle the row bit), a span walks one fb column per pixel.
+#define FB_MAP_ROW_TOGGLE (2u << DITHER_MAP_SHIFT)
+#define FB_MAP_COL_TOGGLE (1u << DITHER_MAP_SHIFT)
+#define FB_MAP_OFS(row, col) (((((unsigned)(row) & 1u) << 1) | ((unsigned)(col) & 1u)) << DITHER_MAP_SHIFT)
+#define FB_PAL(ofs, idx) palette_dmap[(ofs) + (idx)]
+#else
+#define FB_MAP_OFS(row, col) 0u
+#define FB_PAL(ofs, idx) palette_map[idx]
+#define FB_MAP_ROW_TOGGLE 0u
+#define FB_MAP_COL_TOGGLE 0u
+#endif
 #endif
 
 #define TEX_HEIGHT_MASK 127   // wall/sprite column texel index wraps at 128
@@ -182,12 +196,14 @@ void R_DrawColumnLow (void)
     if (fb_view)
     {
         volatile byte*  fdest;
+        unsigned        mo;
 
         rows = R_DrawnRows(viewwindowy + dc_yl, viewwindowy + dc_yh);
         count = rows.count;
         if (count <= 0)
             return;
         fdest = FB_DEST(rows.first, dc_x);
+        mo = FB_MAP_OFS(FB_VIEW_Y0 + DRAWN_BEFORE((unsigned)rows.first), FB_COL(dc_x));
         fracstep = dc_iscale;
         frac = dc_texturemid + (rows.first - viewwindowy - centery) * fracstep;
         pat = rows.pat;
@@ -195,7 +211,8 @@ void R_DrawColumnLow (void)
         {
             unsigned s;
 
-            *fdest = palette_map[dc_colormap[dc_source[(frac>>FRACBITS)&TEX_HEIGHT_MASK]]];
+            *fdest = FB_PAL(mo, dc_colormap[dc_source[(frac>>FRACBITS)&TEX_HEIGHT_MASK]]);
+            mo ^= FB_MAP_ROW_TOGGLE;
             s = R_NextRowShift(&pat);
             fdest += FB_WIDTH;
             frac += fracstep << s;
@@ -443,12 +460,14 @@ void R_DrawTranslatedColumnLow (void)
     if (fb_view)
     {
         volatile byte*  fdest;
+        unsigned        mo;
 
         rows = R_DrawnRows(viewwindowy + dc_yl, viewwindowy + dc_yh);
         count = rows.count;
         if (count <= 0)
             return;
         fdest = FB_DEST(rows.first, dc_x);
+        mo = FB_MAP_OFS(FB_VIEW_Y0 + DRAWN_BEFORE((unsigned)rows.first), FB_COL(dc_x));
         fracstep = dc_iscale;
         frac = dc_texturemid + (rows.first - viewwindowy - centery) * fracstep;
         pat = rows.pat;
@@ -456,7 +475,8 @@ void R_DrawTranslatedColumnLow (void)
         {
             unsigned s;
 
-            *fdest = palette_map[dc_colormap[dc_translation[dc_source[frac>>FRACBITS]]]];
+            *fdest = FB_PAL(mo, dc_colormap[dc_translation[dc_source[frac>>FRACBITS]]]);
+            mo ^= FB_MAP_ROW_TOGGLE;
             s = R_NextRowShift(&pat);
             fdest += FB_WIDTH;
             frac += fracstep << s;
@@ -694,6 +714,7 @@ void R_DrawSpanLow (void)
     if (fb_view)
     {
         volatile byte*  fdest = FB_DEST(viewwindowy + ds_y, ds_x1);
+        unsigned        mo = FB_MAP_OFS(FB_VIEW_Y0 + DRAWN_BEFORE((unsigned)(viewwindowy + ds_y)), FB_COL(ds_x1));
 
         xfrac = ds_xfrac;
         yfrac = ds_yfrac;
@@ -701,7 +722,8 @@ void R_DrawSpanLow (void)
         do
         {
             spot = ((yfrac>>(FRACBITS-FLAT_BITS))&(FLAT_MASK<<FLAT_BITS)) + ((xfrac>>FRACBITS)&FLAT_MASK);
-            *fdest++ = palette_map[ds_colormap[ds_source[spot]]];
+            *fdest++ = FB_PAL(mo, ds_colormap[ds_source[spot]]);
+            mo ^= FB_MAP_COL_TOGGLE;
             xfrac += ds_xstep;
             yfrac += ds_ystep;
         } while (count--);

@@ -32,6 +32,20 @@
 #endif
 
 extern uint8_t palette_map[DOOM_PALETTE_ENTRIES];
+
+// DITHER=1 (Makefile): the view drawers pick one of 4 maps by the pixel's (fb row & 1, fb col & 1): the same colour
+// rounds up or down per neighbour (2x2 ordered dither). Status bar, HUD, menu, patches and the wipe keep palette_map.
+#ifndef DITHER
+#define DITHER 0
+#endif
+#if DITHER && !FB_RENDER
+#error "DITHER=1 needs FB_RENDER=1"
+#endif
+#define DITHER_MAPS      4U
+#define DITHER_MAP_SHIFT 8U     // palette_dmap map k starts at k << 8 (256 entries)
+#if DITHER
+extern uint8_t palette_dmap[DITHER_MAPS * DOOM_PALETTE_ENTRIES];
+#endif
 extern int fb_view;   // cached FB_Direct() for this frame's view drawers (I_UpdateNoBlit)
 
 // 1: this frame draws straight into the fb.

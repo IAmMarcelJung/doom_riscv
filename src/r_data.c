@@ -47,6 +47,9 @@ rcsid[] = "$Id: r_data.c,v 1.4 1997/02/03 16:47:55 b1 Exp $";
 
 #include "r_data.h"
 
+// greyhound: WAD_FAB (fabric window copies), engine/w_xip.h.
+#include "w_xip.h"
+
 //
 // Graphics.
 // DOOM graphics for walls and sprites
@@ -277,6 +280,18 @@ void R_GenerateComposite (int texnum)
                                  texture->height);
         }
 
+    }
+
+    // greyhound WAD_FAB composites: keep a copy in the fabric window (never purged, never rebuilt).
+    if (WAD_FAB & WAD_FAB_COMPOSITES)
+    {
+        void *w = W_FabStore (block, texturecompositesize[texnum]);
+        if (w)
+        {
+            Z_Free (block);
+            texturecomposite[texnum] = w;
+            return;
+        }
     }
 
     // Now that the texture has been built in column cache,

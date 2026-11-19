@@ -51,6 +51,9 @@ rcsid[] = "$Id: w_wad.c,v 1.5 1997/02/03 16:47:57 b1 Exp $";
 // greyhound: WAD_XIP lumps stay in boot flash (w_xip.h).
 #include "w_xip.h"
 #include "greyhound_v1.h"
+#if WAD_FAB
+#include "r_local.h"
+#endif
 
 
 
@@ -311,7 +314,7 @@ static void W_InitXip (void)
     {
         int a = W_CheckNumForName ((char *)xip_markers[i][0]);
         int b = W_CheckNumForName ((char *)xip_markers[i][1]);
-        if ((WAD_XIP & (1 << i)) && a >= 0 && b > a)
+        if (((WAD_XIP | WAD_FAB) & (1 << i)) && a >= 0 && b > a)
         {
             xip_first[i] = a + 1;
             xip_end[i] = b;
@@ -319,6 +322,81 @@ static void W_InitXip (void)
     }
 }
 
+#if WAD_FAB
+static int W_LumpClass (int lump)
+{
+    for (int i = 0; i < XIP_RANGES; i++)
+        if (lump >= xip_first[i] && lump < xip_end[i])
+            return 1 << i;
+    return 0;
+}
+
+// Not a zone block (flash or fabric window): never Z_ChangeTag / Z_Free it.
+boolean W_LumpInFlash (int lump)
+{
+    return (W_LumpClass (lump) & (WAD_XIP | WAD_FAB)) != 0;
+}
+
+// WAD_FAB: lumps copied on first use into the fabric code window above the code (Pmod PSRAM,
+// read through the fabric I$). Bump allocation, line-aligned, never reused: no I$ invalidate.
+#define FAB_WIN_BASE    0x50800000u   // greyhound.ld fabric_code
+#define FAB_WIN_SIZE    (1u << 20)    // icache_fb CODE_BITS
+#define FAB_LINE        32u           // I$ line: no line holds two allocations
+#define FAB_CMAP_ALIGN  256u          // colormaps: 256-aligned (r_data.c)
+#define FAB_WORD        4u            // window stores: 32-bit only
+#define BYTE_BITS       8u
+extern char _efabric_text[];
+void R_InitLightTables (void);   // r_main.c (not in its header)
+static uintptr_t fab_next, fab_end;
+static boolean fab_on;
+
+static uintptr_t W_FabAlign (uintptr_t a, uintptr_t n)
+{
+    return (a + n - 1u) & ~(n - 1u);
+}
+
+// Copy len bytes from src (any alignment) to a fresh window block; NULL when the window is full.
+static void *W_FabCopy (const byte *src, int len, uintptr_t align)
+{
+    uintptr_t a = W_FabAlign (fab_next, align);
+    uintptr_t end = W_FabAlign (a + (uintptr_t)len, FAB_LINE);
+    if (end > fab_end)
+        return NULL;
+    volatile uint32_t *d = (volatile uint32_t *)a;
+    for (int i = 0; i < len; i += FAB_WORD)
+    {
+        uint32_t w = 0;
+        for (unsigned k = 0; k < FAB_WORD; k++)
+            w |= (uint32_t)src[i + k] << (BYTE_BITS * k);
+        *d++ = w;
+    }
+    fab_next = end;
+    return (void *)a;
+}
+
+void *W_FabStore (const void *src, int len)
+{
+    return W_FabCopy (src, len, FAB_LINE);
+}
+
+// After init (I_InitGraphics): init code reads every patch/sprite header, those stay XIP.
+void W_FabEnable (void)
+{
+    fab_next = W_FabAlign ((uintptr_t)_efabric_text, FAB_LINE);
+    fab_end = FAB_WIN_BASE + FAB_WIN_SIZE;
+    fab_on = true;
+    if (WAD_FAB & WAD_FAB_COLORMAP)
+    {
+        extern lighttable_t *colormaps;
+        void *c = W_FabCopy (colormaps, W_LumpLength (W_GetNumForName ("COLORMAP")), FAB_CMAP_ALIGN);
+        if (c)
+        {
+            colormaps = c;
+            R_InitLightTables ();   // zlight from the new colormaps; scalelight follows R_SetViewSize
+        }
+    }
+}
+#else
 boolean W_LumpInFlash (int lump)
 {
     for (int i = 0; i < XIP_RANGES; i++)
@@ -326,6 +404,7 @@ boolean W_LumpInFlash (int lump)
             return true;
     return false;
 }
+#endif
 
 void W_InitMultipleFiles (char** filenames)
 {
@@ -520,8 +599,24 @@ W_CacheLumpNum
     if ((unsigned)lump >= numlumps)
         I_Error ("W_CacheLumpNum: %i >= numlumps",lump);
 
+#if WAD_FAB
+    if ((uintptr_t)lumpcache[lump] - FAB_WIN_BASE < FAB_WIN_SIZE)
+        return lumpcache[lump];   // window copy: no class lookup
+    int cls = W_LumpClass (lump);
+    if (cls & WAD_FAB & XIP_RANGE_MASK)
+    {
+        if (fab_on && !lumpcache[lump])
+            lumpcache[lump] = W_FabCopy ((const byte *)(FLASH_BASE + WAD_FLASH_OFFSET + lumpinfo[lump].position),
+                                         lumpinfo[lump].size, FAB_LINE);
+        if (lumpcache[lump])
+            return lumpcache[lump];
+    }
+    if (cls & (WAD_XIP | WAD_FAB))
+        return (void *)(FLASH_BASE + WAD_FLASH_OFFSET + lumpinfo[lump].position);
+#else
     if (W_LumpInFlash (lump))
         return (void *)(FLASH_BASE + WAD_FLASH_OFFSET + lumpinfo[lump].position);
+#endif
 
     if (!lumpcache[lump])
     {

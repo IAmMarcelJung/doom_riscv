@@ -39,6 +39,7 @@ rcsid[] = "$Id: w_wad.c,v 1.5 1997/02/03 16:47:57 b1 Exp $";
 #endif
 
 #include "doomtype.h"
+#include "greyhound_v1.h"
 #include "m_swap.h"
 #include "i_system.h"
 #include "z_zone.h"
@@ -340,7 +341,6 @@ boolean W_LumpInFlash (int lump)
 // WAD_FAB: lumps copied on first use into the fabric code window above the code (Pmod PSRAM,
 // read through the fabric I$). Bump allocation, line-aligned, never reused: no I$ invalidate.
 #define FAB_WIN_BASE    0x50800000u   // greyhound.ld fabric_code
-#define FAB_WIN_SIZE    (1u << 20)    // icache_fb CODE_BITS
 #define FAB_LINE        32u           // I$ line: no line holds two allocations
 #define FAB_CMAP_ALIGN  256u          // colormaps: 256-aligned (r_data.c)
 #define FAB_WORD        4u            // window stores: 32-bit only

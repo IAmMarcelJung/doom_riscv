@@ -606,16 +606,16 @@ W_CacheLumpNum
     if (cls & WAD_FAB & XIP_RANGE_MASK)
     {
         if (fab_on && !lumpcache[lump])
-            lumpcache[lump] = W_FabCopy ((const byte *)(FLASH_BASE + WAD_FLASH_OFFSET + lumpinfo[lump].position),
+            lumpcache[lump] = W_FabCopy ((const byte *)(WAD_FLASH_ADDR + lumpinfo[lump].position),
                                          lumpinfo[lump].size, FAB_LINE);
         if (lumpcache[lump])
             return lumpcache[lump];
     }
     if (cls & (WAD_XIP | WAD_FAB))
-        return (void *)(FLASH_BASE + WAD_FLASH_OFFSET + lumpinfo[lump].position);
+        return (void *)(WAD_FLASH_ADDR + lumpinfo[lump].position);
 #else
     if (W_LumpInFlash (lump))
-        return (void *)(FLASH_BASE + WAD_FLASH_OFFSET + lumpinfo[lump].position);
+        return (void *)(WAD_FLASH_ADDR + lumpinfo[lump].position);
 #endif
 
     if (!lumpcache[lump])

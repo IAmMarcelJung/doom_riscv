@@ -82,6 +82,9 @@ void*   W_CacheLumpName (char* name, int tag);
 
 
 
+// WAD_XIP / WAD_FAB lump placement (port knobs).
+#include "w_xip.h"
+
 #endif
 //-----------------------------------------------------------------------------
 //

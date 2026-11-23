@@ -44,9 +44,9 @@ rcsid[] = "$Id: r_draw.c,v 1.4 1997/02/03 16:47:55 b1 Exp $";
 
 // greyhound: low-detail drawers fill only the shown column + rows (r_rows.h).
 #include "r_rows.h"
-#include "fb_screen.h"
-
 #if FB_RENDER
+#include "fb_screen.h"   // the platform's framebuffer render target
+
 // FB_RENDER: each low-detail drawer has an fb twin: the destination is the fb (one byte per shown pixel, row
 // stride FB_WIDTH, palette_map applied), chosen per call by fb_view (set per frame in I_UpdateNoBlit).
 // A drawn row k is fb row FB_VIEW_Y0 + k; the 1/2/2 row pattern only steps the texture coordinate.

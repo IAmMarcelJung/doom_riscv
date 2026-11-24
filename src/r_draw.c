@@ -28,6 +28,8 @@ static const char __attribute__((unused))
 rcsid[] = "$Id: r_draw.c,v 1.4 1997/02/03 16:47:55 b1 Exp $";
 
 
+#include <stdint.h>
+
 #include "doomdef.h"
 
 #include "i_system.h"
@@ -75,6 +77,9 @@ rcsid[] = "$Id: r_draw.c,v 1.4 1997/02/03 16:47:55 b1 Exp $";
 #define FLAT_BITS       6     // flats are 64x64
 #define FLAT_MASK       ((1 << FLAT_BITS) - 1)
 
+// Drawer speed-ups, all default 0 (same pixels): FAST_COL (column loops unrolled; low detail: needs
+// LOW_DETAIL_PAIR and RENDER_ALL_ROWS), FAST_COLSRC=n (magnified columns read from a FAST_BSS copy), FAST_COLNOMASK
+// (no texel wrap mask when a column does not wrap), FAST_SPAN (spans with word stores; low detail: LOW_DETAIL_PAIR).
 // LOW_DETAIL_PAIR=1: low detail fills both screen columns of a pair, for displays that show all 320 columns.
 // Default 0: only the shown column (dc_x << LOW_DETAIL_SHIFT).
 #ifndef LOW_DETAIL_PAIR
@@ -172,6 +177,69 @@ void R_DrawColumn (void)
     fracstep = dc_iscale;
     frac = dc_texturemid + (dc_yl-centery)*fracstep;
 
+#if FAST_COL
+    // FAST_COL: same pixels, loop unrolled 4x (fewer instruction fetches per pixel)
+    {
+        const byte *src = dc_source, *cmap = dc_colormap;
+        int n = count + 1;
+#if FAST_COLSRC
+        // FAST_COLSRC=n: magnified column of >= n pixels (step <= 3/4 texel per pixel): copy the used texel range
+        // into FAST_BSS with word loads first (slow memory: ~1 access per 4 texels instead of 1 per pixel). The
+        // indices read stay the same.
+        if (n >= FAST_COLSRC && fracstep <= (FRACUNIT * 3) / 4) {
+            static byte colbuf[136] FAST_BSS __attribute__((aligned(4)));
+            int i0 = frac >> FRACBITS, i1 = (frac + count * fracstep) >> FRACBITS;
+            int lo, hi;
+            if ((i0 & ~127) == (i1 & ~127)) { lo = i0 & 127; hi = i1 & 127; }
+            else { lo = 0; hi = 127; }
+            uintptr_t a0 = (uintptr_t)(src + lo) & ~(uintptr_t)3, a1 = (uintptr_t)(src + hi) & ~(uintptr_t)3;
+            const uint32_t *ps = (const uint32_t *)a0;
+            uint32_t *pd = (uint32_t *)colbuf;
+            for (uintptr_t a = a0; a <= a1; a += 4)
+                *pd++ = *ps++;
+            src = colbuf + ((uintptr_t)src - a0);
+        }
+#endif
+#if FAST_COLNOMASK
+        // FAST_COLNOMASK: no texture wrap inside this column (all indices in one 128 block): no &127 mask
+        {
+            int i0 = frac >> FRACBITS, i1 = (frac + count * fracstep) >> FRACBITS;
+            if ((i0 & ~127) == (i1 & ~127)) {
+                const byte *s2 = (const byte *)((uintptr_t)src - (uintptr_t)(i0 & ~127));
+                while (n >= 4) {
+                    dest[0]             = cmap[s2[frac>>FRACBITS]]; frac += fracstep;
+                    dest[SCREENWIDTH]   = cmap[s2[frac>>FRACBITS]]; frac += fracstep;
+                    dest[2*SCREENWIDTH] = cmap[s2[frac>>FRACBITS]]; frac += fracstep;
+                    dest[3*SCREENWIDTH] = cmap[s2[frac>>FRACBITS]]; frac += fracstep;
+                    dest += 4*SCREENWIDTH;
+                    n -= 4;
+                }
+                while (n > 0) {
+                    *dest = cmap[s2[frac>>FRACBITS]]; frac += fracstep;
+                    dest += SCREENWIDTH;
+                    n--;
+                }
+                return;
+            }
+        }
+#endif
+        while (n >= 4) {
+            dest[0]             = cmap[src[(frac>>FRACBITS)&127]]; frac += fracstep;
+            dest[SCREENWIDTH]   = cmap[src[(frac>>FRACBITS)&127]]; frac += fracstep;
+            dest[2*SCREENWIDTH] = cmap[src[(frac>>FRACBITS)&127]]; frac += fracstep;
+            dest[3*SCREENWIDTH] = cmap[src[(frac>>FRACBITS)&127]]; frac += fracstep;
+            dest += 4*SCREENWIDTH;
+            n -= 4;
+        }
+        while (n > 0) {
+            *dest = cmap[src[(frac>>FRACBITS)&127]]; frac += fracstep;
+            dest += SCREENWIDTH;
+            n--;
+        }
+        return;
+    }
+#endif
+
     // Inner loop that does the actual texture mapping,
     //  e.g. a DDA-lile scaling.
     // This is as fast as it gets.
@@ -253,6 +321,28 @@ static void R_DrawColumnLowScr (void)
     frac = dc_texturemid + (rows.first - viewwindowy - centery) * fracstep;
     pat = rows.pat;
 
+#if FAST_COL && LOW_DETAIL_PAIR && defined(RENDER_ALL_ROWS)
+    // FAST_COL (pairs, every row): same pixels, the pixel pair as one 16-bit store (dest is even: viewwindowx and
+    // dc_x << 1 are even)
+    if ((((uintptr_t)dest) & 1) == 0) {
+        const byte *src = dc_source, *cmap = dc_colormap;
+        int n = count;
+        (void)pat;
+        while (n >= 2) {
+            unsigned p = cmap[src[(frac>>FRACBITS)&TEX_HEIGHT_MASK]]; frac += fracstep;
+            unsigned q = cmap[src[(frac>>FRACBITS)&TEX_HEIGHT_MASK]]; frac += fracstep;
+            *(uint16_t *)dest = (uint16_t)(p | (p << 8));
+            *(uint16_t *)(dest + SCREENWIDTH) = (uint16_t)(q | (q << 8));
+            dest += 2*SCREENWIDTH;
+            n -= 2;
+        }
+        if (n) {
+            unsigned p = cmap[src[(frac>>FRACBITS)&TEX_HEIGHT_MASK]];
+            *(uint16_t *)dest = (uint16_t)(p | (p << 8));
+        }
+        return;
+    }
+#endif
 #if COL_UNROLL_PERIOD && DRAW_ROW_PERIOD == 3
     // Unrolled over the row-step period (slow cores: fewer insns per pixel), fixed steps per phase.
     {
@@ -713,6 +803,31 @@ void R_DrawSpan (void)
     // We do not check for zero spans here?
     count = ds_x2 - ds_x1;
 
+#if FAST_SPAN
+    // FAST_SPAN: same pixels, 4 per 32-bit store (memories where a store costs the same for 1 or 4 bytes)
+    {
+        const byte *src = ds_source, *cmap = ds_colormap;
+        fixed_t xstep = ds_xstep, ystep = ds_ystep;
+        int n = count + 1;
+#define SPAN_PIX(p) do { spot = ((yfrac>>(16-6))&(63*64)) + ((xfrac>>16)&63); \
+                         p = cmap[src[spot]]; xfrac += xstep; yfrac += ystep; } while (0)
+        while (n > 0 && ((uintptr_t)dest & 3)) {
+            unsigned p; SPAN_PIX(p); *dest++ = (byte)p; n--;
+        }
+        while (n >= 4) {
+            unsigned p0, p1, p2, p3;
+            SPAN_PIX(p0); SPAN_PIX(p1); SPAN_PIX(p2); SPAN_PIX(p3);
+            *(uint32_t *)dest = p0 | (p1 << 8) | (p2 << 16) | (p3 << 24);
+            dest += 4; n -= 4;
+        }
+        while (n > 0) {
+            unsigned p; SPAN_PIX(p); *dest++ = (byte)p; n--;
+        }
+#undef SPAN_PIX
+        return;
+    }
+#endif
+
     do
     {
         // Current texture index in u,v.
@@ -783,6 +898,29 @@ static void R_DrawSpanLowScr (void)
     dest = screens[0] + (viewwindowy + ds_y) * SCREENWIDTH + viewwindowx + (ds_x1 << LOW_DETAIL_SHIFT);
     count = ds_x2 - ds_x1;
 
+#if FAST_SPAN && LOW_DETAIL_PAIR
+    // FAST_SPAN (pairs): same pixels, two pairs per 32-bit store
+    if ((((uintptr_t)dest) & 1) == 0) {
+        const byte *src = ds_source, *cmap = ds_colormap;
+        fixed_t xstep = ds_xstep, ystep = ds_ystep;
+        int n = count + 1;   // pairs
+#define SPANL_PIX(p) do { spot = ((yfrac>>(FRACBITS-FLAT_BITS))&(FLAT_MASK<<FLAT_BITS)) + ((xfrac>>FRACBITS)&FLAT_MASK); \
+                          p = cmap[src[spot]]; p |= p << 8; xfrac += xstep; yfrac += ystep; } while (0)
+        if (n > 0 && (((uintptr_t)dest) & 2)) {
+            unsigned p; SPANL_PIX(p); *(uint16_t *)dest = (uint16_t)p; dest += 2; n--;
+        }
+        while (n >= 2) {
+            unsigned p, q; SPANL_PIX(p); SPANL_PIX(q);
+            *(uint32_t *)dest = p | (q << 16);
+            dest += 4; n -= 2;
+        }
+        if (n > 0) {
+            unsigned p; SPANL_PIX(p); *(uint16_t *)dest = (uint16_t)p;
+        }
+#undef SPANL_PIX
+        return;
+    }
+#endif
     do
     {
         spot = ((yfrac>>(FRACBITS-FLAT_BITS))&(FLAT_MASK<<FLAT_BITS)) + ((xfrac>>FRACBITS)&FLAT_MASK);

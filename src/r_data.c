@@ -644,6 +644,17 @@ void R_InitColormaps (void)
     // Load in the light tables,
     //  256 byte align tables.
     lump = W_GetNumForName("COLORMAP");
+#if FAST_COLORMAP
+    // FAST_COLORMAP=1: light tables in FAST_BSS (fast on-chip RAM: read for every drawn pixel)
+    {
+        static byte fast_colormaps[34*256] FAST_BSS __attribute__((aligned(256)));
+        if (W_LumpLength (lump) <= (int)sizeof(fast_colormaps)) {
+            colormaps = fast_colormaps;
+            W_ReadLump (lump,colormaps);
+            return;
+        }
+    }
+#endif
     length = W_LumpLength (lump) + 255;
     colormaps = Z_Malloc (length, PU_STATIC, 0);
     colormaps = (byte *)( ((int)colormaps + 255)&~0xff);

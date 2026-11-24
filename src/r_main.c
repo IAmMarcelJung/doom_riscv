@@ -579,11 +579,16 @@ void R_InitTextureMapping (void)
     // Scan viewangletox[] to generate xtoviewangle[]:
     //  xtoviewangle will give the smallest view angle
     //  that maps to x.
+    // viewangletox[] does not increase with i, so the first i with viewangletox[i] <= x does not increase with x:
+    // full scan for x = 0, then step back from the last i (same result, O(n) instead of O(n^2); the table walk
+    // took ~1.9 s per view size or detail change with the tables in external PSRAM)
+    i = 0;
+    while (viewangletox[i]>0)
+        i++;
     for (x=0;x<=viewwidth;x++)
     {
-        i = 0;
-        while (viewangletox[i]>x)
-            i++;
+        while (i>0 && viewangletox[i-1]<=x)
+            i--;
         xtoviewangle[x] = (i<<ANGLETOFINESHIFT)-ANG90;
     }
 

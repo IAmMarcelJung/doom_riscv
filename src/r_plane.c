@@ -63,7 +63,7 @@ visplane_t*             ceilingplane;
 // ?
 #define MAXOPENINGS     SCREENWIDTH*64
 short                   openings[MAXOPENINGS];
-short*                  lastopening;
+SRAM_HOT short*                  lastopening;
 
 
 //
@@ -71,31 +71,31 @@ short*                  lastopening;
 //  floorclip starts out SCREENHEIGHT
 //  ceilingclip starts out -1
 //
-short                   floorclip[SCREENWIDTH];
-short                   ceilingclip[SCREENWIDTH];
+SRAM_HOT1 short                   floorclip[SCREENWIDTH];
+SRAM_HOT1 short                   ceilingclip[SCREENWIDTH];
 
 //
 // spanstart holds the start of a plane span
 // initialized to 0 at start
 //
-int                     spanstart[SCREENHEIGHT];
+SRAM_HOT1 int                     spanstart[SCREENHEIGHT];
 int                     spanstop[SCREENHEIGHT];
 
 //
 // texture mapping
 //
-lighttable_t**          planezlight;
-fixed_t                 planeheight;
+SRAM_HOT lighttable_t**          planezlight;
+SRAM_HOT fixed_t                 planeheight;
 
-fixed_t                 yslope[SCREENHEIGHT];
-fixed_t                 distscale[SCREENWIDTH];
-fixed_t                 basexscale;
-fixed_t                 baseyscale;
+SRAM_HOT3 fixed_t                 yslope[SCREENHEIGHT];
+SRAM_HOT3 fixed_t                 distscale[SCREENWIDTH];
+SRAM_HOT fixed_t                 basexscale;
+SRAM_HOT fixed_t                 baseyscale;
 
-fixed_t                 cachedheight[SCREENHEIGHT];
-fixed_t                 cacheddistance[SCREENHEIGHT];
-fixed_t                 cachedxstep[SCREENHEIGHT];
-fixed_t                 cachedystep[SCREENHEIGHT];
+SRAM_HOT3 fixed_t                 cachedheight[SCREENHEIGHT];
+SRAM_HOT3 fixed_t                 cacheddistance[SCREENHEIGHT];
+SRAM_HOT3 fixed_t                 cachedxstep[SCREENHEIGHT];
+SRAM_HOT3 fixed_t                 cachedystep[SCREENHEIGHT];
 
 
 
@@ -374,7 +374,7 @@ R_MakeSpans
 // R_DrawPlanes
 // At the end of each frame.
 //
-void R_DrawPlanes (void)
+SRAM_NOINLINE void R_DrawPlanes (void)
 {
     visplane_t*         pl;
     int                 flat;

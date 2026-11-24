@@ -54,6 +54,28 @@ typedef unsigned char byte;
 #define MINLONG         ((long)LONG_MIN)
 
 
+// Placement hooks for platforms with fast on-chip RAM, empty by default. A platform header (-include) may
+// define them as section/noinline attributes; the engine only marks the hot renderer state.
+// SRAM_HOT, SRAM_HOT1, SRAM_HOT3: hot globals by priority (scalars, clip arrays, larger tables), only on
+// variables WITHOUT an initialiser (such sections are zeroed, not loaded).
+// SRAM_NOINLINE: keeps a hot function out of line (LTO) so the platform's linker script can place it.
+// FAST_BSS: hot scratch buffers of the FAST_* drawer options.
+#ifndef SRAM_HOT
+#define SRAM_HOT
+#endif
+#ifndef SRAM_HOT1
+#define SRAM_HOT1
+#endif
+#ifndef SRAM_HOT3
+#define SRAM_HOT3
+#endif
+#ifndef SRAM_NOINLINE
+#define SRAM_NOINLINE
+#endif
+#ifndef FAST_BSS
+#define FAST_BSS
+#endif
+
 #endif
 //-----------------------------------------------------------------------------
 //

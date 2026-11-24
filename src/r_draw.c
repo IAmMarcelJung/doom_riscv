@@ -105,11 +105,11 @@ rcsid[] = "$Id: r_draw.c,v 1.4 1997/02/03 16:47:55 b1 Exp $";
 
 
 byte*           viewimage;
-int             viewwidth;
+SRAM_HOT int             viewwidth;
 int             scaledviewwidth;
-int             viewheight;
-int             viewwindowx;
-int             viewwindowy;
+SRAM_HOT int             viewheight;
+SRAM_HOT int             viewwindowx;
+SRAM_HOT int             viewwindowy;
 
 // Color tables for different players,
 //  translate a limited part to another
@@ -124,15 +124,15 @@ byte            translations[3][256];
 // R_DrawColumn
 // Source is the top of the column to scale.
 //
-lighttable_t*           dc_colormap;
-int                     dc_x;
-int                     dc_yl;
-int                     dc_yh;
-fixed_t                 dc_iscale;
-fixed_t                 dc_texturemid;
+SRAM_HOT lighttable_t*           dc_colormap;
+SRAM_HOT int                     dc_x;
+SRAM_HOT int                     dc_yl;
+SRAM_HOT int                     dc_yh;
+SRAM_HOT fixed_t                 dc_iscale;
+SRAM_HOT fixed_t                 dc_texturemid;
 
 // first pixel in a column (possibly virtual)
-byte*                   dc_source;
+SRAM_HOT byte*                   dc_source;
 
 // just for profiling
 int                     dccount;
@@ -481,7 +481,7 @@ void R_DrawFuzzColumn (void)
 //  of the BaronOfHell, the HellKnight, uses
 //  identical sprites, kinda brightened up.
 //
-byte*   dc_translation;
+SRAM_HOT byte*   dc_translation;
 byte*   translationtables;
 
 void R_DrawTranslatedColumnLow (void)
@@ -664,19 +664,19 @@ void R_InitTranslationTables (void)
 // In consequence, flats are not stored by column (like walls),
 //  and the inner loop has to step in texture space u and v.
 //
-int                     ds_y;
-int                     ds_x1;
-int                     ds_x2;
+SRAM_HOT int                     ds_y;
+SRAM_HOT int                     ds_x1;
+SRAM_HOT int                     ds_x2;
 
-lighttable_t*           ds_colormap;
+SRAM_HOT lighttable_t*           ds_colormap;
 
-fixed_t                 ds_xfrac;
-fixed_t                 ds_yfrac;
-fixed_t                 ds_xstep;
-fixed_t                 ds_ystep;
+SRAM_HOT fixed_t                 ds_xfrac;
+SRAM_HOT fixed_t                 ds_yfrac;
+SRAM_HOT fixed_t                 ds_xstep;
+SRAM_HOT fixed_t                 ds_ystep;
 
 // start of a 64*64 tile image
-byte*                   ds_source;
+SRAM_HOT byte*                   ds_source;
 
 // just for profiling
 int                     dscount;

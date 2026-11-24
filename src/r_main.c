@@ -55,15 +55,15 @@ int                     viewangleoffset;
 int                     validcount = 1;
 
 
-lighttable_t*           fixedcolormap;
+SRAM_HOT lighttable_t*           fixedcolormap;
 extern lighttable_t**   walllights;
 
-int                     centerx;
-int                     centery;
+SRAM_HOT int                     centerx;
+SRAM_HOT int                     centery;
 
-fixed_t                 centerxfrac;
-fixed_t                 centeryfrac;
-fixed_t                 projection;
+SRAM_HOT fixed_t                 centerxfrac;
+SRAM_HOT fixed_t                 centeryfrac;
+SRAM_HOT fixed_t                 projection;
 
 // just for profiling purposes
 int                     framecount;
@@ -72,19 +72,19 @@ int                     sscount;
 int                     linecount;
 int                     loopcount;
 
-fixed_t                 viewx;
-fixed_t                 viewy;
-fixed_t                 viewz;
+SRAM_HOT fixed_t                 viewx;
+SRAM_HOT fixed_t                 viewy;
+SRAM_HOT fixed_t                 viewz;
 
-angle_t                 viewangle;
+SRAM_HOT angle_t                 viewangle;
 
-fixed_t                 viewcos;
-fixed_t                 viewsin;
+SRAM_HOT fixed_t                 viewcos;
+SRAM_HOT fixed_t                 viewsin;
 
 player_t*               viewplayer;
 
 // 0 = high, 1 = low
-int                     detailshift;
+SRAM_HOT int                     detailshift;
 
 //
 // precalculated math tables
@@ -100,7 +100,7 @@ int                     viewangletox[FINEANGLES/2];
 // The xtoviewangleangle[] table maps a screen pixel
 // to the lowest viewangle that maps back to x ranges
 // from clipangle to -clipangle.
-angle_t                 xtoviewangle[SCREENWIDTH+1];
+SRAM_HOT3 angle_t                 xtoviewangle[SCREENWIDTH+1];
 
 
 // UNUSED.

@@ -40,56 +40,56 @@ rcsid[] = "$Id: r_segs.c,v 1.3 1997/01/29 20:10:19 b1 Exp $";
 // OPTIMIZE: closed two sided lines as single sided
 
 // True if any of the segs textures might be visible.
-boolean         segtextured;
+SRAM_HOT boolean         segtextured;
 
 // False if the back side is the same plane.
-boolean         markfloor;
-boolean         markceiling;
+SRAM_HOT boolean         markfloor;
+SRAM_HOT boolean         markceiling;
 
-boolean         maskedtexture;
-int             toptexture;
-int             bottomtexture;
-int             midtexture;
+SRAM_HOT boolean         maskedtexture;
+SRAM_HOT int             toptexture;
+SRAM_HOT int             bottomtexture;
+SRAM_HOT int             midtexture;
 
 
-angle_t         rw_normalangle;
+SRAM_HOT angle_t         rw_normalangle;
 // angle to line origin
-int             rw_angle1;
+SRAM_HOT int             rw_angle1;
 
 //
 // regular wall
 //
-int             rw_x;
-int             rw_stopx;
-angle_t         rw_centerangle;
-fixed_t         rw_offset;
-fixed_t         rw_distance;
-fixed_t         rw_scale;
-fixed_t         rw_scalestep;
-fixed_t         rw_midtexturemid;
-fixed_t         rw_toptexturemid;
-fixed_t         rw_bottomtexturemid;
+SRAM_HOT int             rw_x;
+SRAM_HOT int             rw_stopx;
+SRAM_HOT angle_t         rw_centerangle;
+SRAM_HOT fixed_t         rw_offset;
+SRAM_HOT fixed_t         rw_distance;
+SRAM_HOT fixed_t         rw_scale;
+SRAM_HOT fixed_t         rw_scalestep;
+SRAM_HOT fixed_t         rw_midtexturemid;
+SRAM_HOT fixed_t         rw_toptexturemid;
+SRAM_HOT fixed_t         rw_bottomtexturemid;
 
-int             worldtop;
-int             worldbottom;
-int             worldhigh;
-int             worldlow;
+SRAM_HOT int             worldtop;
+SRAM_HOT int             worldbottom;
+SRAM_HOT int             worldhigh;
+SRAM_HOT int             worldlow;
 
-fixed_t         pixhigh;
-fixed_t         pixlow;
-fixed_t         pixhighstep;
-fixed_t         pixlowstep;
+SRAM_HOT fixed_t         pixhigh;
+SRAM_HOT fixed_t         pixlow;
+SRAM_HOT fixed_t         pixhighstep;
+SRAM_HOT fixed_t         pixlowstep;
 
-fixed_t         topfrac;
-fixed_t         topstep;
+SRAM_HOT fixed_t         topfrac;
+SRAM_HOT fixed_t         topstep;
 
-fixed_t         bottomfrac;
-fixed_t         bottomstep;
+SRAM_HOT fixed_t         bottomfrac;
+SRAM_HOT fixed_t         bottomstep;
 
 
-lighttable_t**  walllights;
+SRAM_HOT lighttable_t**  walllights;
 
-short*          maskedtexturecol;
+SRAM_HOT short*          maskedtexturecol;
 
 
 

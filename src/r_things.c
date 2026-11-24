@@ -78,8 +78,8 @@ lighttable_t**  spritelights;
 
 // constant arrays
 //  used for psprite clipping and initializing clipping
-short           negonearray[SCREENWIDTH];
-short           screenheightarray[SCREENWIDTH];
+SRAM_HOT1 short           negonearray[SCREENWIDTH];
+SRAM_HOT1 short           screenheightarray[SCREENWIDTH];
 
 
 //
@@ -342,11 +342,11 @@ vissprite_t* R_NewVisSprite (void)
 // Masked means: partly transparent, i.e. stored
 //  in posts/runs of opaque pixels.
 //
-short*          mfloorclip;
-short*          mceilingclip;
+SRAM_HOT short*          mfloorclip;
+SRAM_HOT short*          mceilingclip;
 
-fixed_t         spryscale;
-fixed_t         sprtopscreen;
+SRAM_HOT fixed_t         spryscale;
+SRAM_HOT fixed_t         sprtopscreen;
 
 void R_DrawMaskedColumn (column_t* column)
 {

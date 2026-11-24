@@ -75,6 +75,17 @@ rcsid[] = "$Id: r_draw.c,v 1.4 1997/02/03 16:47:55 b1 Exp $";
 #define FLAT_BITS       6     // flats are 64x64
 #define FLAT_MASK       ((1 << FLAT_BITS) - 1)
 
+// LOW_DETAIL_PAIR=1: low detail fills both screen columns of a pair, for displays that show all 320 columns.
+// Default 0: only the shown column (dc_x << LOW_DETAIL_SHIFT).
+#ifndef LOW_DETAIL_PAIR
+#define LOW_DETAIL_PAIR 0
+#endif
+#if LOW_DETAIL_PAIR
+#define LOW_PUT(d, v) do { byte low_px_ = (v); (d)[0] = low_px_; (d)[1] = low_px_; } while (0)
+#else
+#define LOW_PUT(d, v) (*(d) = (v))
+#endif
+
 
 // ?
 #define MAXWIDTH                        1120
@@ -183,7 +194,7 @@ void R_DrawColumn (void)
 static void R_DrawColumnLowScr (void) __attribute__((noinline));
 #endif
 
-// Low detail: only screen column dc_x << 1 (the one shown) and the shown rows.
+// Low detail: only screen column dc_x << 1 (the one shown; LOW_DETAIL_PAIR: and its neighbour) and the shown rows.
 void R_DrawColumnLow (void)
 {
 #if FB_RENDER
@@ -249,7 +260,7 @@ static void R_DrawColumnLowScr (void)
         const unsigned s0 = pat & 1u, s1 = (pat >> 1) & 1u, s2 = (pat >> 2) & 1u;
         const int d0 = SCREENWIDTH << s0, d1 = SCREENWIDTH << s1, d2 = SCREENWIDTH << s2;
         const fixed_t f0 = fracstep << s0, f1 = fracstep << s1, f2 = fracstep << s2;
-#define COL_PIX(d, f) do { *dest = cmap[src[(frac >> FRACBITS) & TEX_HEIGHT_MASK]]; dest += (d); frac += (f); } while (0)
+#define COL_PIX(d, f) do { LOW_PUT(dest, cmap[src[(frac >> FRACBITS) & TEX_HEIGHT_MASK]]); dest += (d); frac += (f); } while (0)
         while (count >= DRAW_ROW_PERIOD) {
             COL_PIX(d0, f0);
             COL_PIX(d1, f1);
@@ -268,7 +279,7 @@ static void R_DrawColumnLowScr (void)
     {
         unsigned s;
 
-        *dest = dc_colormap[dc_source[(frac>>FRACBITS)&TEX_HEIGHT_MASK]];
+        LOW_PUT(dest, dc_colormap[dc_source[(frac>>FRACBITS)&TEX_HEIGHT_MASK]]);
         s = R_NextRowShift(&pat);
         dest += SCREENWIDTH << s;
         frac += fracstep << s;
@@ -358,6 +369,9 @@ void R_DrawFuzzColumnLow (void)
                                            : -(SCREENWIDTH << R_PrevRowShift(pat));
 
         *dest = colormaps[FUZZ_COLORMAP*COLORMAP_SIZE+dest[near]];
+#if LOW_DETAIL_PAIR
+        dest[1] = colormaps[FUZZ_COLORMAP*COLORMAP_SIZE+dest[1+near]];
+#endif
         if (++fuzzpos == FUZZTABLE)
             fuzzpos = 0;
         dest += SCREENWIDTH << R_NextRowShift(&pat);
@@ -521,7 +535,7 @@ void R_DrawTranslatedColumnLow (void)
     {
         unsigned s;
 
-        *dest = dc_colormap[dc_translation[dc_source[frac>>FRACBITS]]];
+        LOW_PUT(dest, dc_colormap[dc_translation[dc_source[frac>>FRACBITS]]]);
         s = R_NextRowShift(&pat);
         dest += SCREENWIDTH << s;
         frac += fracstep << s;
@@ -725,7 +739,7 @@ void R_DrawSpan (void)
 static void R_DrawSpanLowScr (void) __attribute__((noinline));
 #endif
 
-// Low detail: only the shown (even) screen columns; R_MapPlane skips hidden rows.
+// Low detail: only the shown (even) screen columns (LOW_DETAIL_PAIR: both); R_MapPlane skips hidden rows.
 void R_DrawSpanLow (void)
 {
     fixed_t             xfrac;
@@ -772,7 +786,7 @@ static void R_DrawSpanLowScr (void)
     do
     {
         spot = ((yfrac>>(FRACBITS-FLAT_BITS))&(FLAT_MASK<<FLAT_BITS)) + ((xfrac>>FRACBITS)&FLAT_MASK);
-        *dest = ds_colormap[ds_source[spot]];
+        LOW_PUT(dest, ds_colormap[ds_source[spot]]);
         dest += LOW_COL_STEP;
 
         xfrac += ds_xstep;

@@ -1131,6 +1131,16 @@ void M_ChangeDetail(int choice)
     choice = 0;
     detailLevel = 1 - detailLevel;
 
+#if MENU_DETAIL
+    // MENU_DETAIL=1: the detail toggle works as in DOS Doom (linuxdoom disabled it, "does not work": the crash came
+    // from R_DrawColumnLow changing the global dc_x, fixed in this engine). Needs a platform that shows low detail.
+    R_SetViewSize (screenblocks, detailLevel);
+
+    if (!detailLevel)
+        players[consoleplayer].message = DETAILHI;
+    else
+        players[consoleplayer].message = DETAILLO;
+#else
     // FIXME - does not work. Remove anyway?
     fprintf( stderr, "M_ChangeDetail: low detail mode n.a.\n");
 
@@ -1142,6 +1152,7 @@ void M_ChangeDetail(int choice)
         players[consoleplayer].message = DETAILHI;
     else
         players[consoleplayer].message = DETAILLO;*/
+#endif
 }
 
 

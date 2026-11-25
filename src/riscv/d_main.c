@@ -44,6 +44,11 @@ rcsid[] = "$Id: d_main.c,v 1.8 1997/02/03 22:45:09 b1 Exp $";
 
 
 #include "doomdef.h"
+// BOOT_STAGE(k): platform hook after start-up stage k (1 V_Init .. 11 ST_Init, 12 D_DoomLoop; 5 = before R_Init,
+// 6 = after it), e.g. for a progress bar. Default: nothing.
+#ifndef BOOT_STAGE
+#define BOOT_STAGE(k) ((void)0)
+#endif
 #include "doomstat.h"
 
 #include "dstrings.h"
@@ -346,6 +351,7 @@ void D_Display (void)
 //
 void D_DoomLoop (void)
 {
+    BOOT_STAGE(12);
     I_InitGraphics ();
 
     while (1)
@@ -589,46 +595,67 @@ void D_DoomMain (void)
     // init subsystems
     printf ("V_Init: allocate screens.\n");
     V_Init ();
+    BOOT_STAGE(1);
 
     printf ("M_LoadDefaults: Load system defaults.\n");
     M_LoadDefaults ();              // load before initing other systems
+    BOOT_STAGE(2);
+#ifdef DOOM_DETAIL
+    { extern int detailLevel; detailLevel = DOOM_DETAIL; }          // build option: 1 = start in low detail
+#endif
+#ifdef DOOM_SCREENBLOCKS
+    { extern int screenblocks; screenblocks = DOOM_SCREENBLOCKS; }  // build option: view size 3..11 (default 9)
+#endif
 
     printf ("Z_Init: Init zone memory allocation daemon. \n");
     Z_Init ();
+    BOOT_STAGE(3);
 
     printf ("W_Init: Init WADfiles.\n");
     W_InitMultipleFiles (wadfiles);
+    BOOT_STAGE(4);
 
     printf ("M_Init: Init miscellaneous info.\n");
     M_Init ();
+    BOOT_STAGE(5);
 
     printf ("R_Init: Init DOOM refresh daemon - ");
     R_Init ();
+    BOOT_STAGE(6);
 
     printf ("\nP_Init: Init Playloop state.\n");
     P_Init ();
+    BOOT_STAGE(7);
 
     printf ("I_Init: Setting up machine state.\n");
     I_Init ();
+    BOOT_STAGE(8);
 
     printf ("D_CheckNetGame: Checking network game status.\n");
     D_CheckNetGame ();
+    BOOT_STAGE(9);
 
     printf ("S_Init: Setting up sound.\n");
     S_Init (snd_SfxVolume /* *8 */, snd_MusicVolume /* *8*/ );
 
     printf ("HU_Init: Setting up heads up display.\n");
     HU_Init ();
+    BOOT_STAGE(10);
 
     printf ("ST_Init: Init status bar.\n");
     ST_Init ();
+    BOOT_STAGE(11);
 
     if ( gameaction != ga_loadgame )
     {
         if (autostart || netgame)
             G_InitNew (startskill, startepisode, startmap);
         else
+#ifdef DOOM_TIMEDEMO
+            G_TimeDemo (DOOM_TIMEDEMO);     // build option: play this demo as fast as possible, I_Error prints the time
+#else
             D_StartTitle ();                // start up intro loop
+#endif
     }
 
     D_DoomLoop ();  // never returns

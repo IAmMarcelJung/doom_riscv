@@ -65,6 +65,16 @@ rcsid[] = "$Id: m_menu.c,v 1.7 1997/02/03 22:45:10 b1 Exp $";
 
 #include "m_menu.h"
 
+// NO_SAVELOAD (ports without writable files): Load Game, Save Game and the quick save / load keys show
+// NO_SAVELOAD_MSG (any key closes it) and never reach the file code. The platform may set the text in
+// doom_platform.h.
+#ifdef NO_SAVELOAD
+#include "doom_platform.h"
+#ifndef NO_SAVELOAD_MSG
+#define NO_SAVELOAD_MSG "LOAD / SAVE IS NOT AVAILABLE\nON THIS MACHINE.\n\nPRESS A KEY."
+#endif
+#endif
+
 
 
 extern patch_t*         hu_font[HU_FONTSIZE];
@@ -591,6 +601,10 @@ void M_LoadSelect(int choice)
 //
 void M_LoadGame (int choice)
 {
+#ifdef NO_SAVELOAD
+    M_StartMessage(NO_SAVELOAD_MSG, NULL, false);
+    return;
+#endif
     if (netgame)
     {
         M_StartMessage(LOADNET,NULL,false);
@@ -656,6 +670,10 @@ void M_SaveSelect(int choice)
 //
 void M_SaveGame (int choice)
 {
+#ifdef NO_SAVELOAD
+    M_StartMessage(NO_SAVELOAD_MSG, NULL, false);
+    return;
+#endif
     if (!usergame)
     {
         M_StartMessage(SAVEDEAD,NULL,false);
@@ -687,6 +705,10 @@ void M_QuickSaveResponse(int ch)
 
 void M_QuickSave(void)
 {
+#ifdef NO_SAVELOAD
+    M_StartMessage(NO_SAVELOAD_MSG, NULL, false);
+    return;
+#endif
     if (!usergame)
     {
         S_StartSound(NULL,sfx_oof);
@@ -725,6 +747,10 @@ void M_QuickLoadResponse(int ch)
 
 void M_QuickLoad(void)
 {
+#ifdef NO_SAVELOAD
+    M_StartMessage(NO_SAVELOAD_MSG, NULL, false);
+    return;
+#endif
     if (netgame)
     {
         M_StartMessage(QLOADNET,NULL,false);

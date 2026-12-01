@@ -54,6 +54,97 @@ FixedMul
 
 
 
+// FIXEDDIV_SHIFT: FixedDiv by a shift-subtract divide (up to 32 steps) instead of the generic 64-bit libgcc
+// division (__divdi3), for cores without a divide instruction (default there). Same quotients.
+#ifndef FIXEDDIV_SHIFT
+#if defined(__riscv) && !defined(__riscv_div)
+#define FIXEDDIV_SHIFT 1
+#else
+#define FIXEDDIV_SHIFT 0
+#endif
+#endif
+
+#if FIXEDDIV_SHIFT
+#define WORD_BITS 32
+#define DIV_UNROLL 4
+#define DIV_SKIP 8                // leading quotient zeros skipped per test
+#define DIV_PRAGMA(x) _Pragma(#x)
+#define DIV_UNROLLED(n) DIV_PRAGMA(GCC unroll n)   // #pragma does not expand macros
+
+// (ua << FRACBITS) / ub for ua >> FRACBITS < ub (high word below the divisor: the quotient fits 32 bits).
+// r = partial remainder, n shifts the dividend bits out at the top and the quotient bits in at the bottom;
+// r < ub < 2^31 stays below 2^32 after the shift. Phase 1 shifts in ua's low FRACBITS bits, phase 2 the
+// zero fraction bits. Leading quotient zeros are skipped in steps of DIV_SKIP bits: no subtract happens
+// while the shifted-in dividend stays below ub.
+static unsigned FixedDivU(unsigned ua, unsigned ub)
+{
+    unsigned r, n;
+    int lead, zeros, i;
+
+    if (ua >= ub)
+    {
+        lead = (ua >> DIV_SKIP) < ub ? DIV_SKIP : FRACBITS;
+        r = ua >> lead;
+        n = ua << (WORD_BITS - lead);
+        zeros = FRACBITS;
+    }
+    else
+    {
+        lead = 0;
+        n = 0;
+        zeros = ua < (ub >> DIV_SKIP) ? FRACBITS - DIV_SKIP : FRACBITS;
+        r = ua << (FRACBITS - zeros);
+    }
+
+    DIV_UNROLLED(DIV_UNROLL)
+    for (i = 0; i < lead; i++)
+    {
+        r = (r << 1) | (n >> (WORD_BITS - 1));
+        n <<= 1;
+        if (r >= ub)
+        {
+            r -= ub;
+            n |= 1;
+        }
+    }
+    DIV_UNROLLED(DIV_UNROLL)
+    for (i = 0; i < zeros; i++)
+    {
+        r <<= 1;
+        n <<= 1;
+        if (r >= ub)
+        {
+            r -= ub;
+            n |= 1;
+        }
+    }
+    return n;
+}
+
+//
+// FixedDiv, C version: the same overflow test, abs() once per operand.
+//
+
+fixed_t
+FixedDiv
+( fixed_t       a,
+  fixed_t       b )
+{
+    fixed_t aa = abs(a), ab = abs(b);
+    fixed_t q;
+
+    if ( (aa>>14) >= ab)
+        return (a^b)<0 ? MININT : MAXINT;
+    if (a == MININT)
+        return FixedDiv2 (a,b);
+    // Past the test (a != MININT): b != 0, b != MININT and |a| < (|b| + 1) << 14, so the quotient
+    // magnitude is below 2^31; C division truncates toward zero = the sign applied to the unsigned quotient.
+    q = (fixed_t)FixedDivU((unsigned)aa, (unsigned)ab);
+    return (a^b)<0 ? -q : q;
+}
+
+#else
+
 //
 // FixedDiv, C version.
 //
@@ -67,6 +158,7 @@ FixedDiv
         return (a^b)<0 ? MININT : MAXINT;
     return FixedDiv2 (a,b);
 }
+#endif
 
 
 

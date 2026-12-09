@@ -475,7 +475,7 @@ void R_DrawFuzzColumn (void)
     fixed_t             frac;
     fixed_t             fracstep;
 
-    if (detailshift)
+    if (detailshift || LOW_DRAWERS_ALWAYS)
     {
         R_DrawFuzzColumnLow ();
         return;
@@ -640,7 +640,7 @@ void R_DrawTranslatedColumn (void)
     fixed_t             fracstep;
 
     // r_things.c calls this directly, also in low detail.
-    if (detailshift)
+    if (detailshift || LOW_DRAWERS_ALWAYS)
     {
         R_DrawTranslatedColumnLow ();
         return;

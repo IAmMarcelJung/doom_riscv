@@ -23,7 +23,14 @@
 #endif
 
 // Low detail: Doom column x lands on screen column x << LOW_DETAIL_SHIFT, the one shown.
+// RENDER_FULL_COLS: high detail through the low drawers, shift 0 = all 320 columns, row skip kept.
+#ifdef RENDER_FULL_COLS
+#define LOW_DETAIL_SHIFT 0
+#define LOW_DRAWERS_ALWAYS 1
+#else
 #define LOW_DETAIL_SHIFT 1
+#define LOW_DRAWERS_ALWAYS 0
+#endif
 #define LOW_COL_STEP     (1 << LOW_DETAIL_SHIFT)
 
 // Screen row of drawn row k; number of drawn rows above screen row r.

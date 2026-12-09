@@ -35,6 +35,7 @@ rcsid[] = "$Id: hu_stuff.c,v 1.4 1997/02/03 16:47:52 b1 Exp $";
 
 #include "hu_stuff.h"
 #include "hu_lib.h"
+#include "v_video.h"
 #include "w_wad.h"
 
 #include "s_sound.h"
@@ -98,6 +99,9 @@ static char             chat_dest[MAXPLAYERS];
 static hu_itext_t w_inputbuffer[MAXPLAYERS];
 
 static boolean          message_on;
+#if VIDEO_HUD_FULL
+int                     hu_msg_shown;
+#endif
 boolean                 message_dontfuckwithme;
 static boolean          message_nottobefuckedwith;
 
@@ -488,7 +492,19 @@ void HU_Start(void)
 void HU_Drawer(void)
 {
 
+#if VIDEO_BORDER_SKIP
+    // the message redraw is idempotent (new text = erase first): only its on/off changes the border rows
+    static boolean msg_was_on;
+    int border_dirty = v_border_dirty || message_on != msg_was_on;
+    msg_was_on = message_on;
+#endif
+#if VIDEO_HUD_FULL
+    hu_msg_shown = message_on && !automapactive;   // automap: whole area, as drawn
+#endif
     HUlib_drawSText(&w_message);
+#if VIDEO_BORDER_SKIP
+    v_border_dirty = border_dirty;
+#endif
     HUlib_drawIText(&w_chat);
     if (automapactive)
         HUlib_drawTextLine(&w_title, false);

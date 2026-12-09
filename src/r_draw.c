@@ -1063,6 +1063,9 @@ R_VideoErase
   //  a 32bit CPU, as GNU GCC/Linux libc did
   //  at one point.
     memcpy (screens[0]+ofs, screens[1]+ofs, count);
+#if VIDEO_BORDER_SKIP
+    v_border_dirty = 1;
+#endif
 #if FB_RENDER
     if (FB_Direct())
         FB_BlitRange(screens[1]+ofs, ofs, count);

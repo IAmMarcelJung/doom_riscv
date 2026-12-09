@@ -140,6 +140,9 @@ int     usegamma;
 #if VIDEO_BAR_SKIP
 int     v_bar_dirty = 1;
 #endif
+#if VIDEO_BORDER_SKIP
+int     v_border_dirty = 1;
+#endif
 
 //
 // V_MarkRect
@@ -156,6 +159,11 @@ V_MarkRect
 #if VIDEO_BAR_SKIP
     if (y + height > ST_Y)
         v_bar_dirty = 1;
+#endif
+#if VIDEO_BORDER_SKIP
+    if (y < ST_Y && (y < viewwindowy || y + height > viewwindowy + viewheight
+                     || x < viewwindowx || x + width > viewwindowx + scaledviewwidth))
+        v_border_dirty = 1;
 #endif
 }
 

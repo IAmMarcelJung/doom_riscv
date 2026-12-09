@@ -60,6 +60,21 @@ extern  int     usegamma;
 #if VIDEO_BAR_SKIP
 extern  int     v_bar_dirty;
 #endif
+// VIDEO_BORDER_SKIP: set when screens[0] game-area rows (above ST_Y) outside the 3D view window may have changed
+// (V_MarkRect outside the window, R_VideoErase, HUD message on/off); the platform clears it when it sends them.
+// VIDEO_HUD_FULL: hu_msg_shown = the HUD message is drawn in screens[0] this frame (platform: sharper text rows).
+#ifndef VIDEO_BORDER_SKIP
+#define VIDEO_BORDER_SKIP 0
+#endif
+#ifndef VIDEO_HUD_FULL
+#define VIDEO_HUD_FULL 0
+#endif
+#if VIDEO_BORDER_SKIP
+extern  int     v_border_dirty;
+#endif
+#if VIDEO_HUD_FULL
+extern  int     hu_msg_shown;
+#endif
 
 
 

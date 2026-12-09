@@ -45,6 +45,48 @@ rcsid[] = "$Id: tables.c,v 1.4 1997/02/03 16:47:57 b1 Exp $";
 
 
 
+// SLOPEDIV_SHIFT: no libgcc divide (cores without one). n / d >= SLOPERANGE (clamped) iff n >> SLOPEBITS >= d,
+// tested first; else the quotient has SLOPEBITS bits: a fixed shift-subtract divide. Same results.
+#ifndef SLOPEDIV_SHIFT
+#define SLOPEDIV_SHIFT 0
+#endif
+
+#if SLOPEDIV_SHIFT
+#define SLOPE_PRAGMA(x) _Pragma(#x)
+#define SLOPE_UNROLLED(n) SLOPE_PRAGMA(GCC unroll n)   // #pragma does not expand macros
+_Static_assert(SLOPERANGE == 1 << SLOPEBITS, "SLOPERANGE = 2^SLOPEBITS");
+
+// one copy (8 call sites in R_PointToAngle): unrolled body inlined 8x would crowd the I$
+__attribute__((noinline)) int
+SlopeDiv
+( unsigned      num,
+  unsigned      den)
+{
+    unsigned    n, d, q;
+    int         i;
+
+    if (den < 512)
+        return SLOPERANGE;
+
+    n = num<<3;
+    d = den>>8;
+    if ((n >> SLOPEBITS) >= d)
+        return SLOPERANGE;
+
+    // n >> i >= d: d << i <= n, no overflow
+    q = 0;
+    SLOPE_UNROLLED(SLOPEBITS)
+    for (i = SLOPEBITS - 1; i >= 0; i--)
+    {
+        if ((n >> i) >= d)
+        {
+            n -= d << i;
+            q |= 1u << i;
+        }
+    }
+    return q;
+}
+#else
 int
 SlopeDiv
 ( unsigned      num,
@@ -59,6 +101,7 @@ SlopeDiv
 
     return ans <= SLOPERANGE ? ans : SLOPERANGE;
 }
+#endif
 
 
 

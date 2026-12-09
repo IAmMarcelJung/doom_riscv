@@ -38,6 +38,7 @@ rcsid[] = "$Id: v_video.c,v 1.5 1997/02/03 22:45:13 b1 Exp $";
 #include "m_swap.h"
 
 #include "v_video.h"
+#include "st_stuff.h"
 
 
 // Each screen is [SCREENWIDTH*SCREENHEIGHT];
@@ -136,6 +137,10 @@ byte gammatable[5][256] =
 
 int     usegamma;
 
+#if VIDEO_BAR_SKIP
+int     v_bar_dirty = 1;
+#endif
+
 //
 // V_MarkRect
 //
@@ -148,6 +153,10 @@ V_MarkRect
 {
     M_AddToBox (dirtybox, x, y);
     M_AddToBox (dirtybox, x+width-1, y+height-1);
+#if VIDEO_BAR_SKIP
+    if (y + height > ST_Y)
+        v_bar_dirty = 1;
+#endif
 }
 
 

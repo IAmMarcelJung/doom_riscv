@@ -27,6 +27,7 @@ rcsid[] = "$Id: st_lib.c,v 1.4 1997/02/03 16:47:56 b1 Exp $";
 
 
 #include <ctype.h>
+#include <limits.h>
 
 #include "doomdef.h"
 
@@ -42,6 +43,15 @@ rcsid[] = "$Id: st_lib.c,v 1.4 1997/02/03 16:47:56 b1 Exp $";
 #include "st_stuff.h"
 #include "st_lib.h"
 #include "r_local.h"
+
+// ST_NUM_SKIP: a number is redrawn only when its value changed or on a refresh (vanilla erases and redraws it every
+// frame). Same pixels: between refreshes only the number itself draws into its rectangle.
+#ifndef ST_NUM_SKIP
+#define ST_NUM_SKIP 0
+#endif
+#if ST_NUM_SKIP
+#define ST_NUM_NONE INT_MIN   // oldnum while the digits on screen are unknown
+#endif
 
 
 // in AM_map.c
@@ -75,7 +85,11 @@ STlib_initNum
 {
     n->x        = x;
     n->y        = y;
+#if ST_NUM_SKIP
+    n->oldnum   = ST_NUM_NONE;
+#else
     n->oldnum   = 0;
+#endif
     n->width    = width;
     n->num      = num;
     n->on       = on;
@@ -155,7 +169,14 @@ STlib_updateNum
 ( st_number_t*          n,
   boolean               refresh )
 {
+#if ST_NUM_SKIP
+    if (!*n->on)
+        n->oldnum = ST_NUM_NONE;
+    else if (refresh || n->oldnum != *n->num)
+        STlib_drawNum(n, refresh);
+#else
     if (*n->on) STlib_drawNum(n, refresh);
+#endif
 }
 
 

@@ -52,6 +52,15 @@ extern  int     dirtybox[4];
 extern  byte    gammatable[5][256];
 extern  int     usegamma;
 
+// VIDEO_BAR_SKIP: set when screens[0] status bar rows (ST_Y..) may have changed since the platform last sent them
+// (V_MarkRect, every screens[0] draw outside the 3D view); the platform clears it when it sends the bar.
+#ifndef VIDEO_BAR_SKIP
+#define VIDEO_BAR_SKIP 0
+#endif
+#if VIDEO_BAR_SKIP
+extern  int     v_bar_dirty;
+#endif
+
 
 
 // Allocates buffer screens, call before R_Init.
